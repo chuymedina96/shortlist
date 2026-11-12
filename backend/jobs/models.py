@@ -18,7 +18,10 @@ class Profile(models.Model):
     # "global": any remote job, anywhere. "us": remote jobs open to the US only.
     remote_scope = models.CharField(max_length=10, default="global", choices=[("global", "Anywhere"), ("us", "US only")])
     hybrid_ok = models.BooleanField(default=True)
-    min_salary = models.PositiveIntegerField(default=0, help_text="Yearly USD. 0 = don't filter.")
+    min_salary = models.PositiveIntegerField(default=0, help_text="Yearly USD. Jobs paying less sink. 0 = no floor.")
+    target_salary = models.PositiveIntegerField(default=0, help_text="Yearly USD you're aiming for. Ranges far above "
+                                                "it usually want more years than you have.")
+    open_regions = models.JSONField(default=list, blank=True, help_text='e.g. ["Latin America"]')
     # Anything Claude should weigh: "employment gap since 2024, building my own startup", "no clearance".
     notes = models.TextField(blank=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -31,7 +34,7 @@ class Profile(models.Model):
 class Source(models.Model):
     """A place jobs come from: one company's career board, or a whole feed (Remotive, HN)."""
     KINDS = [(k, k) for k in ("greenhouse", "lever", "ashby", "remotive", "hn", "remoteok", "himalayas", "jobicy",
-                              "workingnomads", "weworkremotely", "workable", "adzuna", "usajobs", "manual")]
+                              "workingnomads", "weworkremotely", "workable", "adzuna", "usajobs", "getonbrd", "manual")]
     kind = models.CharField(max_length=20, choices=KINDS)
     slug = models.CharField(max_length=120, blank=True, help_text="Board name in the ATS URL, or a feed category.")
     name = models.CharField(max_length=120)
@@ -76,6 +79,8 @@ class Job(models.Model):
     years_required = models.PositiveSmallIntegerField(null=True, blank=True)
     role_match = models.BooleanField(default=False, help_text="Title is one of your target role families.")
     location_ok = models.BooleanField(default=False)
+    region = models.CharField(max_length=20, blank=True, db_index=True)
+    quick_notes = models.JSONField(default=list, blank=True)
 
     # Claude's read. Empty until scored.
     ai_score = models.PositiveSmallIntegerField(null=True, blank=True)

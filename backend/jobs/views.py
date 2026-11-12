@@ -61,6 +61,7 @@ def _rescore_in_background():
 def stats(request):
     qs = board_qs()
     tiers = {t: qs.filter(tier_q(t)).count() for t in ("safe", "target", "reach")}
+    regions = dict(qs.exclude(tier_q("skip")).values_list("region").annotate(n=Count("id")))
     pipe = dict(Job.objects.filter(status__in=PIPELINE).values_list("status").annotate(n=Count("id")))
     last = RefreshRun.objects.first()
     today = timezone.localdate()
@@ -69,6 +70,7 @@ def stats(request):
         "open_jobs": Job.objects.filter(is_open=True).count(),
         "matches": sum(tiers.values()),
         "tiers": tiers,
+        "regions": regions,
         "ai_read": qs.filter(ai_scored_at__isnull=False).count(),
         "new_this_week": qs.filter(first_seen_at__gte=timezone.now() - timedelta(days=7)).exclude(tier_q("skip")).count(),
         "pipeline": {k: pipe.get(k, 0) for k in PIPELINE},
@@ -93,6 +95,10 @@ def job_list(request):
         qs = qs.filter(status=p["status"])
     elif p.get("include_tracked") != "1":
         qs = qs.filter(status="new")
+    if p.get("region"):
+        # "local" = home city + your other cities
+        regions = {"local": ["home", "city"]}.get(p["region"], p["region"].split(","))
+        qs = qs.filter(region__in=regions)
     if p.get("remote") == "1":
         qs = qs.filter(remote=True)
     if p.get("local") == "1":
@@ -101,6 +107,11 @@ def job_list(request):
         qs = qs.filter(ai_scored_at__isnull=False)
     if p.get("pay") == "1":
         qs = qs.filter(salary_max__isnull=False)
+    if p.get("pay") == "fits":
+        # Lists pay, and the range reaches your target without starting far above it.
+        prof = Profile.get()
+        t, floor = prof.target_salary or 80000, prof.min_salary or 0
+        qs = qs.filter(salary_max__gte=floor, salary_min__lte=round(t * 1.25))
     if p.get("source"):
         qs = qs.filter(source_id=p["source"])
     if p.get("fresh"):

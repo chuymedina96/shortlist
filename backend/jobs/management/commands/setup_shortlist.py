@@ -61,6 +61,7 @@ BOARDS = {
                   "software engineer": "Himalayas · Software Engineer"},
     "jobicy": {"devops": "Jobicy · DevOps", "python": "Jobicy · Python", "full-stack": "Jobicy · Full Stack",
                "kubernetes": "Jobicy · Kubernetes", "sre": "Jobicy · SRE", "cloud": "Jobicy · Cloud", "aws": "Jobicy · AWS"},
+    "getonbrd": {"programming": "Get on Board · Programming (LATAM)", "sysadmin-devops-qa": "Get on Board · DevOps (LATAM)"},
     "workingnomads": {"Development": "Working Nomads · Development"},
     "weworkremotely": {"remote-devops-sysadmin-jobs": "We Work Remotely · DevOps",
                        "remote-back-end-programming-jobs": "We Work Remotely · Backend",
@@ -115,8 +116,10 @@ class Command(BaseCommand):
         p.target_roles = [r for r in dict.fromkeys(p.target_roles + DEFAULT_ROLES) if r not in RETIRED_ROLES]
         if not p.target_cities:
             p.target_cities = ["Chicago", "New York", "Los Angeles"]
-        if not p.min_salary:
-            p.min_salary = 90_000
+        if not p.target_salary:
+            p.min_salary, p.target_salary = 60_000, 80_000
+        if not p.open_regions:
+            p.open_regions = ["Latin America"]
         if resume:
             p.resume_text = read_resume(resume).strip()
             self.stdout.write(f"Resume loaded ({len(p.resume_text):,} characters).")

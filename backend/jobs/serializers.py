@@ -33,6 +33,7 @@ class JobListSerializer(serializers.ModelSerializer):
         fields = ["id", "company", "title", "location", "remote", "url", "salary_text", "salary_min", "salary_max",
                   "posted_at", "first_seen_at", "is_open", "score", "tier", "quick_score", "quick_tier", "ai_score",
                   "ai_tier", "ai_summary", "ai_reasons", "ai_gaps", "ai_red_flags", "years_required", "status",
+                  "region", "quick_notes",
                   "applied_at", "follow_up_on", "source_name", "source_kind", "has_kit", "status_changed_at"]
 
     def get_has_kit(self, obj):

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
-import { Copy, Score, TierTag, TIERS, ago, pay } from "./ui";
+import { Copy, Notes, RegionTag, Score, TierTag, TIERS, ago, pay } from "./ui";
 
 const STATUSES = [
   ["new", "New"], ["saved", "Saved"], ["applied", "Applied"], ["interviewing", "Interviewing"],
@@ -120,7 +120,7 @@ export default function JobPanel({ id, aiEnabled, onClose, onChanged }) {
                 <p className="eyebrow">{job.company} · {job.source_name}</p>
                 <h2>{job.title}</h2>
                 <p className="meta">
-                  {job.location || "Location not listed"}{job.remote && <span className="chip">Remote</span>}
+                  {job.location || "Location not listed"}<RegionTag region={job.region} />
                   {pay(job) && <span className="chip chip-pay">{pay(job)}</span>}
                   {job.years_required != null && <span className="chip">asks {job.years_required}+ yrs</span>}
                   <span className="dim">posted {ago(job.posted_at || job.first_seen_at)}</span>
@@ -147,6 +147,12 @@ export default function JobPanel({ id, aiEnabled, onClose, onChanged }) {
             )}
             {err && <p className="error">{err}</p>}
 
+            <section className="why">
+              <header><h3>Why it's ranked here</h3><TierTag tier={job.quick_tier} /></header>
+              <p className="muted small">{TIERS[job.quick_tier]?.hint}</p>
+              <Notes notes={job.quick_notes} />
+            </section>
+
             <section className="take">
               <header>
                 <h3>Claude's read</h3>
@@ -171,8 +177,8 @@ export default function JobPanel({ id, aiEnabled, onClose, onChanged }) {
                 </>
               ) : (
                 <p className="muted">
-                  {TIERS[job.tier]?.hint} Keyword match only{job.years_required != null ? `; asks for ${job.years_required}+ years` : ""}.
-                  {!aiEnabled && " Add an Anthropic API key to get Claude's honest read."}
+                  {aiEnabled ? "Claude hasn't read this one yet. It reads your top matches after each refresh, or press the button."
+                    : "Off. Add an Anthropic API key (see README) and Claude will read each posting like a recruiter: your real chances, gaps and red flags."}
                 </p>
               )}
             </section>
@@ -182,7 +188,7 @@ export default function JobPanel({ id, aiEnabled, onClose, onChanged }) {
                 <h3>Apply kit</h3>
                 {aiEnabled && (
                   <button className="btn" disabled={!!busy} onClick={() => run("kit", () => api.buildKit(id))}>
-                    {busy === "kit" ? "Writing… (about a minute)" : job.kit_made_at ? "Rewrite" : "Build apply kit"}
+                    {busy === "kit" ? "Writing… (about a minute)" : job.kit_made_at ? "Rewrite" : "Write my apply kit"}
                   </button>
                 )}
               </header>

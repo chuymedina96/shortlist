@@ -30,6 +30,7 @@ Open http://localhost:5174, press **Refresh jobs** (about a minute), then start 
 | Greenhouse, Lever, Ashby, Workable | Each company's own job board, read through the public APIs those systems publish | no |
 | Discovered boards | Company boards linked from postings in the feeds below. Shortlist follows them automatically | no |
 | Remotive, Remote OK, Himalayas, Jobicy, Working Nomads, We Work Remotely | Worldwide remote job boards | no |
+| Get on Board | Latin American tech jobs (English and Spanish); monthly USD pay converted to yearly | no |
 | Hacker News "Who is hiring?" | Monthly thread, mostly startups | no |
 | Adzuna | Listings collected from many US job sites, searched in Chicago, NY, LA and nationwide | free key |
 | USAJOBS | Federal jobs (IT Specialist SYSADMIN/APPSW/CLOUD) | free key |
@@ -40,6 +41,9 @@ The remote feeds ask to be credited: every job links to its original listing and
 Feeds are pulled at most every 6 hours, as their terms ask.
 
 ## How jobs are ranked
+
+Every job shows **why it's ranked where it is** in plain words (✓ good, ! catch): the place, how many of the tools
+it lists you know, years asked versus yours, and pay against your target.
 
 1. **Keyword pass (free, every job).** Title must be one of your target roles. Location must work: your home city
    (ranked first), your other cities, or remote. It then scores tool overlap, title level against your years,

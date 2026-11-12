@@ -63,7 +63,7 @@ def save_jobs(src, rows, now):
     return len(new)
 
 
-SCORE_FIELDS = ["role_match", "location_ok", "years_required", "quick_score", "quick_tier"]
+SCORE_FIELDS = ["role_match", "location_ok", "region", "years_required", "quick_score", "quick_tier", "quick_notes"]
 
 
 def rescore_all(profile=None):
@@ -74,7 +74,7 @@ def rescore_all(profile=None):
     yours = {_norm_tech(s.lower()) for s in profile.skills}
     changed = []
     for job in Job.objects.filter(is_open=True).only("id", "title", "location", "remote", "description", "posted_at",
-                                                     "salary_max", *SCORE_FIELDS).iterator(chunk_size=1000):
+                                                     "salary_min", "salary_max", "salary_text", *SCORE_FIELDS).iterator(chunk_size=1000):
         before = tuple(getattr(job, f) for f in SCORE_FIELDS)
         quick_score(job, profile, phrases, yours)
         if tuple(getattr(job, f) for f in SCORE_FIELDS) != before:

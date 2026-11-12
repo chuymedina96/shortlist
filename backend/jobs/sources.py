@@ -159,7 +159,10 @@ def hn(slug, name):
         place = next((p for p in parts[1:] if looks_remote(p) or re.search(r",|\b(NYC|SF|USA|US|Chicago|onsite|hybrid)\b", p, re.I)), "")
         desc = to_text(raw)
         sal, lo, hi = parse_salary(desc)
-        yield dict(external_id=str(c["id"]), company=parts[0][:160], title=first[:300], location=place[:300],
+        # "Company | Role | Place | ..." -> the part that names a role, not the whole line.
+        role = next((p for p in parts[1:] if re.search(r"engineer|developer|devops|sre|programmer|architect", p, re.I)),
+                    parts[1])
+        yield dict(external_id=str(c["id"]), company=parts[0][:160], title=role[:300], location=place[:300],
                    remote=looks_remote(first), url=f"https://news.ycombinator.com/item?id={c['id']}", description=desc,
                    salary_text=sal, salary_min=lo, salary_max=hi, posted_at=_iso(c.get("created_at")))
 
@@ -301,14 +304,36 @@ def usajobs(slug, name):
                    posted_at=_iso(j.get("PublicationStartDate")))
 
 
+def getonbrd(slug, name):
+    """Get on Board: the big Latin American tech job board. slug = category. Salaries are monthly USD."""
+    for page in range(1, 6):
+        d = get_json(f"https://www.getonbrd.com/api/v0/categories/{slug}/jobs?per_page=100&page={page}"
+                     "&expand=%5B%22company%22%5D")
+        for j in d.get("data", []):
+            a = j["attributes"]
+            company = (((a.get("company") or {}).get("data") or {}).get("attributes") or {}).get("name", "")
+            countries = ", ".join(a.get("countries") or [])
+            remote = bool(a.get("remote")) or a.get("remote_modality") == "fully_remote"
+            zone = "Remote: " + (countries or "Latin America") if remote else countries or "Latin America"
+            desc = "\n\n".join(to_text(a.get(f)) for f in ("functions", "description", "desirable", "benefits") if a.get(f))
+            lo, hi = a.get("min_salary"), a.get("max_salary")
+            lo, hi = (lo * 12 if lo else None), (hi * 12 if hi else None)  # monthly -> yearly
+            yield dict(external_id=j["id"], company=company, title=a.get("title", ""), location=zone, remote=remote,
+                       url=f"https://www.getonbrd.com/jobs/{j['id']}", description=desc,
+                       salary_text=f"${lo:,} – ${hi:,} /yr (from monthly)" if lo and hi else "", salary_min=lo,
+                       salary_max=hi, posted_at=_ms(a["published_at"] * 1000) if a.get("published_at") else None)
+        if page >= d.get("meta", {}).get("total_pages", 1):
+            break
+
+
 class MissingKey(Exception):
     pass
 
 
 FETCHERS = {"greenhouse": greenhouse, "lever": lever, "ashby": ashby, "remotive": remotive, "hn": hn,
             "remoteok": remoteok, "himalayas": himalayas, "jobicy": jobicy, "workingnomads": workingnomads,
-            "weworkremotely": weworkremotely, "workable": workable, "adzuna": adzuna, "usajobs": usajobs}
-FEEDS = {"remotive", "hn", "remoteok", "himalayas", "jobicy", "workingnomads", "weworkremotely", "adzuna", "usajobs"}
+            "weworkremotely": weworkremotely, "workable": workable, "adzuna": adzuna, "usajobs": usajobs, "getonbrd": getonbrd}
+FEEDS = {"getonbrd", "remotive", "hn", "remoteok", "himalayas", "jobicy", "workingnomads", "weworkremotely", "adzuna", "usajobs"}
 ATS = {"greenhouse", "lever", "ashby", "workable"}
 
 BOARD_URL = [

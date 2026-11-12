@@ -7,9 +7,9 @@ from .models import Profile
 from .sources import board_links, parse_salary
 
 
-def job(title, location="Remote - USA", remote=True, description="", salary_text=""):
+def job(title, location="Remote - USA", remote=True, description="", salary_text="", lo=None, hi=None):
     return SimpleNamespace(title=title, location=location, remote=remote, description=description, posted_at=None,
-                           salary_max=None, salary_text=salary_text)
+                           salary_min=lo, salary_max=hi, salary_text=salary_text)
 
 
 class MatchingTests(TestCase):
@@ -17,7 +17,8 @@ class MatchingTests(TestCase):
         self.p = Profile.objects.create(
             target_roles=["DevOps Engineer", "Site Reliability Engineer", "Full Stack Engineer", "Software Engineer"],
             skills=["AWS", "Kubernetes", "Terraform", "Python", "Django", "React"], years_experience=5,
-            home_city="Chicago", target_cities=["New York", "Los Angeles"], remote_scope="global")
+            home_city="Chicago", target_cities=["New York", "Los Angeles"], remote_scope="global",
+            min_salary=60000, target_salary=80000, open_regions=["Latin America"])
 
     def test_role_match_uses_whole_words(self):
         rx = role_phrases(["AI Engineer"])
@@ -48,8 +49,24 @@ class MatchingTests(TestCase):
         self.assertTrue(locked.location_ok)  # open to global remote...
         self.assertEqual(locked.quick_tier, "reach")  # ...but it usually needs you to live there
 
+    def test_latin_america_and_spanish_titles(self):
+        d = "Experiencia con AWS, Kubernetes, Terraform y Python. 3+ años de experiencia."
+        j = quick_score(job("Ingeniero DevOps Semi Senior", "Remoto: México, Colombia", description=d), self.p)
+        self.assertTrue(j.role_match)
+        self.assertEqual(j.region, "remote-latam")
+        self.assertEqual(j.years_required, 3)
+        self.assertIn(j.quick_tier, ("safe", "target"))
+
+    def test_pay_notes(self):
+        d = "AWS, Kubernetes, Terraform, Python."
+        under = quick_score(job("DevOps Engineer", description=d, lo=40000, hi=50000), self.p)
+        self.assertTrue(any("under your" in n for n in under.quick_notes))
+        fits = quick_score(job("DevOps Engineer", description=d, lo=70000, hi=90000), self.p)
+        self.assertTrue(any("in your range" in n for n in fits.quick_notes))
+
     def test_country_locked(self):
         for loc, want in [("Remote: Ukraine", True), ("Remote (EMEA)", True), ("Remote - USA", False), ("Remote", False),
+                          ("Remote: Brazil", True),
                           ("Remote: Anywhere in the World", False), ("Remote - SF Bay Area", False)]:
             self.assertEqual(country_locked(SimpleNamespace(location=loc)), want, loc)
 

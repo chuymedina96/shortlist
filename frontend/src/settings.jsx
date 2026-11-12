@@ -22,7 +22,8 @@ export function Profile({ onSaved }) {
     setState("saving");
     try {
       const x = await api.saveProfile({ ...p, target_roles: lines(roles), skills: lines(skills), target_cities: lines(cities),
-        years_experience: Number(p.years_experience) || 0, min_salary: Number(p.min_salary) || 0 });
+        years_experience: Number(p.years_experience) || 0, min_salary: Number(p.min_salary) || 0,
+        target_salary: Number(p.target_salary) || 0 });
       setP(x);
       setState("saved");
       setTimeout(() => onSaved?.(), 12000); // the board re-sorts in the background
@@ -50,15 +51,18 @@ export function Profile({ onSaved }) {
         <label>Target roles <small>one per line</small><textarea rows={8} value={roles} onChange={(e) => setRoles(e.target.value)} /></label>
         <label>Skills <small>comma separated; used for the keyword match</small><textarea rows={8} value={skills} onChange={(e) => setSkills(e.target.value)} /></label>
         <label>Years of experience<input type="number" min="0" max="40" value={p.years_experience} onChange={(e) => set("years_experience", e.target.value)} /></label>
-        <label>Pay floor (yearly, USD) <small>0 = don't filter</small><input type="number" min="0" step="5000" value={p.min_salary} onChange={(e) => set("min_salary", e.target.value)} /></label>
+        <label>Pay you're aiming for (yearly, USD) <small>"In my range" shows jobs paying up to 25% above this</small><input type="number" min="0" step="5000" value={p.target_salary} onChange={(e) => set("target_salary", e.target.value)} /></label>
+        <label>Lowest pay you'd take (yearly, USD) <small>jobs listing less sink to the bottom; 0 = no floor</small><input type="number" min="0" step="5000" value={p.min_salary} onChange={(e) => set("min_salary", e.target.value)} /></label>
         <label>Home city <small>ranks first</small><input value={p.home_city} onChange={(e) => set("home_city", e.target.value)} /></label>
         <label>Other cities you'd work in <small>comma separated</small><input value={cities} onChange={(e) => setCities(e.target.value)} placeholder="New York, Los Angeles" /></label>
         <div className="checks">
           <label><input type="checkbox" checked={p.remote_ok} onChange={(e) => set("remote_ok", e.target.checked)} /> Remote is fine</label>
-          <label className="sub">Remote from
+          <label className="sub-check"><input type="checkbox" checked={(p.open_regions || []).includes("Latin America")} disabled={!p.remote_ok}
+            onChange={(e) => set("open_regions", e.target.checked ? [...(p.open_regions || []), "Latin America"] : (p.open_regions || []).filter((r) => r !== "Latin America"))} /> Include remote jobs in Latin America</label>
+          <label className="sub">Other remote jobs
             <select value={p.remote_scope} onChange={(e) => set("remote_scope", e.target.value)} disabled={!p.remote_ok}>
-              <option value="global">Anywhere in the world</option>
-              <option value="us">US-open jobs only</option>
+              <option value="global">Show all, even ones only for residents of other countries (ranked low)</option>
+              <option value="us">Only ones open to the US (and LATAM if checked)</option>
             </select>
           </label>
           <label><input type="checkbox" checked={p.hybrid_ok} onChange={(e) => set("hybrid_ok", e.target.checked)} /> Hybrid or onsite near home is fine</label>

@@ -218,6 +218,40 @@ ul.minus li::marker { content: "–  "; color: var(--reach); font-weight: 700; }
 .careful { background: var(--reach-bg); border-radius: 10px; padding: 12px 14px; }
 .desc { white-space: pre-wrap; font-size: 13.5px; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; max-height: 60vh; overflow-y: auto; }
 
+/* ---------- plain-language pieces ---------- */
+.notes { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.notes li { position: relative; padding-left: 18px; color: var(--ink-2); }
+.notes li::before { position: absolute; left: 2px; font-weight: 700; }
+.notes li.good::before { content: "✓"; color: var(--safe); }
+.notes li.bad::before { content: "!"; color: var(--reach); left: 5px; }
+.row-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.region-home { background: var(--safe-bg); color: var(--safe); }
+.region-city { background: var(--target-bg); color: var(--target); }
+.region-remote-latam { background: var(--pay-bg); color: var(--pay); }
+.region-remote-other { background: var(--reach-bg); color: var(--reach); }
+.how { list-style: none; padding: 0; margin: 0 0 22px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.how li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font-size: 13.5px; color: var(--ink-2); display: flex; gap: 10px; align-items: flex-start; }
+.how b { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: var(--bg); font: 600 12px var(--mono); }
+.tier-key { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.key { text-align: left; display: flex; flex-direction: column; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.key:hover { border-color: var(--line-2); }
+.key-top { display: flex; justify-content: space-between; align-items: center; }
+.key-n { font: 500 22px var(--mono); }
+.key-hint { font-size: 13px; color: var(--ink-2); }
+.key-go { font-size: 12.5px; color: var(--target); font-weight: 500; margin-top: auto; }
+.today .section-title { margin-top: 36px; font: 650 20px var(--serif); }
+.filters { flex-direction: column; align-items: stretch; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.filter-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.filter-label { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); min-width: 64px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fchip { border: 1px solid var(--line-2); background: transparent; border-radius: 999px; padding: 4px 11px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; color: var(--ink-2); }
+.fchip:hover { background: var(--sunk); }
+.fchip.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.fchip.on .count { color: inherit; opacity: 0.7; }
+.tier-hint { display: flex; gap: 8px; align-items: center; }
+.why { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+.checks label.sub-check { padding-left: 24px; font-weight: 500; color: var(--ink-2); }
+
 /* ---------- forms ---------- */
 .profile { display: flex; flex-direction: column; gap: 18px; max-width: 980px; }
 .form-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; position: sticky; top: 92px; background: var(--bg); padding: 6px 0 12px; z-index: 5; }
@@ -247,7 +281,8 @@ tr:last-child td { border-bottom: 0; }
 .empty-body { color: var(--ink-2); }
 
 @media (max-width: 760px) {
-  .hero, .two-up, .grid2, .take-grid { grid-template-columns: 1fr; }
+  .hero, .two-up, .grid2, .take-grid, .how, .tier-key { grid-template-columns: 1fr; }
+  .filter-label { min-width: 0; width: 100%; }
   .stats { grid-template-columns: repeat(3, 1fr); }
   .row-side { display: none; }
   .top-right { margin-left: 0; width: 100%; justify-content: space-between; }

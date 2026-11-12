@@ -5,8 +5,8 @@ import { Board, Pipeline, Today } from "./pages";
 import { Profile, Sources } from "./settings";
 import { ago } from "./ui";
 
-const TABS = [["today", "Today"], ["board", "Board"], ["pipeline", "Pipeline"], ["sources", "Sources"], ["profile", "Profile"]];
-const STAGE = { starting: "Starting…", fetching: "Reading boards", scoring: "Scoring", ai: "Claude is reading", done: "Done", failed: "Failed" };
+const TABS = [["today", "Today"], ["board", "All matches"], ["pipeline", "My applications"], ["sources", "Job sources"], ["profile", "My profile"]];
+const STAGE = { starting: "Starting", fetching: "Reading job boards", discovering: "Finding more companies", scoring: "Ranking", ai: "Claude is reading", done: "Done", failed: "Failed" };
 
 function useHashTab() {
   const read = () => (TABS.some(([k]) => k === location.hash.slice(1)) ? location.hash.slice(1) : "today");
@@ -25,6 +25,7 @@ export default function App() {
   const [run, setRun] = useState(null);
   const [open, setOpen] = useState(null);
   const [version, setVersion] = useState(0); // bump to make lists reload
+  const [preset, setPreset] = useState(null); // filters to open All matches with
   const poll = useRef(null);
 
   const loadStats = useCallback(() => api.stats().then(setStats).catch(() => {}), []);
@@ -75,11 +76,11 @@ export default function App() {
           <div className="top-right">
             {stats && (
               <span className={`ai-pill ${stats.ai_enabled ? "on" : ""}`} title={stats.ai_enabled ? "Claude scores your best matches and writes apply kits" : "Add ANTHROPIC_API_KEY to backend/.env"}>
-                {stats.ai_enabled ? `Claude on · ${stats.ai_read} read` : "Claude off"}
+                {stats.ai_enabled ? `Claude on · ${stats.ai_read} read` : "Claude off · add key"}
               </span>
             )}
             <button className="btn" onClick={refresh} disabled={running}>
-              {running ? `${STAGE[run.stage] || run.stage}…` : "Refresh jobs"}
+              {running ? `${STAGE[run.stage] || run.stage}…` : "Get new jobs"}
             </button>
           </div>
         </div>
@@ -98,8 +99,8 @@ export default function App() {
       </header>
 
       <main className="main">
-        {tab === "today" && <Today stats={stats} onOpen={setOpen} version={version} go={go} />}
-        {tab === "board" && <Board stats={stats} onOpen={setOpen} version={version} />}
+        {tab === "today" && <Today stats={stats} onOpen={setOpen} version={version} go={go} openBoard={(f) => { setPreset(f); go("board"); }} />}
+        {tab === "board" && <Board stats={stats} onOpen={setOpen} version={version} preset={preset} />}
         {tab === "pipeline" && <Pipeline onOpen={setOpen} version={version} />}
         {tab === "sources" && <Sources onChanged={bump} />}
         {tab === "profile" && <Profile onSaved={bump} />}

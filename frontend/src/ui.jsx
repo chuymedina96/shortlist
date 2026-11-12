@@ -1,24 +1,53 @@
 import { useState } from "react";
 
 export const TIERS = {
-  safe: { label: "Safe", hint: "You meet nearly everything. Likely interview." },
-  target: { label: "Target", hint: "Realistic, with a stretch or two." },
-  reach: { label: "Reach", hint: "A level up. Worth one well-aimed shot." },
-  skip: { label: "Skip", hint: "Not worth the hours." },
+  safe: { label: "Safe", hint: "You meet almost everything it asks. Good odds of an interview." },
+  target: { label: "Target", hint: "You meet most of it; one or two things are a stretch. Realistic." },
+  reach: { label: "Reach", hint: "A level up, or a catch like location or clearance. Worth a shot if you love it." },
+  skip: { label: "Skip", hint: "Not worth your time." },
 };
+
+export const REGIONS = [
+  ["", "Anywhere"],
+  ["home", "Chicago"],
+  ["city", "NY & LA"],
+  ["remote-us", "Remote · US"],
+  ["remote-world", "Remote · worldwide"],
+  ["remote-latam", "Remote · Latin America"],
+  ["remote-other", "Remote · other countries"],
+];
+const REGION_SHORT = { home: "Home city", city: "Your cities", "remote-us": "Remote US", "remote-world": "Remote worldwide",
+  "remote-latam": "Remote LATAM", "remote-other": "Remote, other country" };
 
 export function TierTag({ tier }) {
   if (!tier) return null;
-  return <span className={`tier tier-${tier}`}>{TIERS[tier]?.label || tier}</span>;
+  return <span className={`tier tier-${tier}`} title={TIERS[tier]?.hint}>{TIERS[tier]?.label || tier}</span>;
+}
+
+export function RegionTag({ region }) {
+  return REGION_SHORT[region] ? <span className={`chip region-${region}`}>{REGION_SHORT[region]}</span> : null;
 }
 
 export function Score({ job, size = "md" }) {
   const ai = job.ai_score != null;
   return (
-    <div className={`score score-${size} tier-ring-${job.tier}`} title={ai ? "Claude's estimate of your interview chance" : "Keyword match (Claude hasn't read it yet)"}>
+    <div className={`score score-${size} tier-ring-${job.tier}`}
+      title={ai ? "Claude's estimate of your chance of an interview (0–100)" : "How well this job matches your profile (0–100)"}>
       <span className="score-num">{job.score}</span>
-      <span className="score-by">{ai ? "AI" : "kw"}</span>
+      <span className="score-by">{ai ? "Claude" : "match"}</span>
     </div>
+  );
+}
+
+export function Notes({ notes, max }) {
+  if (!notes?.length) return null;
+  const list = max ? notes.slice(0, max) : notes;
+  return (
+    <ul className="notes">
+      {list.map((n, i) => (
+        <li key={i} className={n.startsWith("+") ? "good" : "bad"}>{n.slice(2)}</li>
+      ))}
+    </ul>
   );
 }
 
