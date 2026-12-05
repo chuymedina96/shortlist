@@ -10,7 +10,7 @@ from pathlib import Path
 
 from django.core.management.base import BaseCommand, CommandError
 
-from jobs.models import Profile, Source
+from jobs.models import Person, Profile, Source
 
 BOARDS = {
     "greenhouse": {
@@ -75,6 +75,39 @@ BOARDS = {
                                                       "IT specialist application software")},
 }
 
+# Remote jobs outside engineering that still use your skills (support, implementation, IT, QA, ops, data,
+# writing, bilingual). Shown on their own "Adjacent" track so they never crowd the tech list.
+ADJACENT_BOARDS = {
+    "remotive": {"customer-support": "Remotive · Customer Support", "qa": "Remotive · QA",
+                 "data": "Remotive · Data", "project-management": "Remotive · Project Mgmt",
+                 "writing": "Remotive · Writing", "all-others": "Remotive · Other"},
+    "remoteok": {"support": "Remote OK · Support", "customer-support": "Remote OK · Customer Support",
+                 "qa": "Remote OK · QA", "analyst": "Remote OK · Analyst", "operations": "Remote OK · Operations"},
+    "himalayas": {q: f"Himalayas · {q.title()}" for q in (
+        "technical support", "customer success", "implementation", "solutions engineer", "technical account manager",
+        "it support", "systems administrator", "qa analyst", "data analyst", "operations analyst",
+        "technical writer", "integration specialist", "bilingual spanish", "onboarding specialist",
+        "project coordinator", "linux administrator", "it operations", "noc", "content operations",
+        "content manager", "release manager", "help desk")},
+    "jobicy": {"support": "Jobicy · Support", "customer-success": "Jobicy · Customer Success",
+               "qa": "Jobicy · QA", "data-analysis": "Jobicy · Data", "technical-writing": "Jobicy · Writing"},
+    "workingnomads": {"Customer Success": "Working Nomads · Customer Success",
+                      "System Administration": "Working Nomads · Sysadmin", "Management": "Working Nomads · Mgmt"},
+    "weworkremotely": {"remote-customer-support-jobs": "We Work Remotely · Customer Support",
+                       "remote-management-and-finance-jobs": "We Work Remotely · Mgmt & Ops"},
+    "adzuna": {f"{what}|": f"Adzuna · {what.title()} · US / remote" for what in (
+        "technical support remote", "customer success remote", "implementation specialist remote",
+        "it support remote", "solutions engineer remote", "technical account manager remote",
+        "bilingual spanish remote", "qa analyst remote", "data analyst remote", "systems administrator remote",
+        "technical writer remote", "integration specialist remote", "operations analyst remote",
+        "system administrator remote", "linux administrator remote", "it administrator remote",
+        "noc technician remote", "it operations remote", "application support analyst remote",
+        "production support remote", "cloud support remote", "content manager remote",
+        "content operations remote", "release manager remote", "cms administrator remote",
+        "digital content specialist remote", "web content manager remote", "release coordinator remote",
+        "help desk remote", "desktop support remote", "m365 administrator remote")},
+}
+
 DEFAULT_ROLES = ["DevOps Engineer", "Site Reliability Engineer", "Platform Engineer", "Cloud Engineer",
                  "Infrastructure Engineer", "Release Engineer", "Backend Engineer", "Full Stack Engineer",
                  "Software Engineer", "Python Developer"]
@@ -104,13 +137,14 @@ class Command(BaseCommand):
 
     def handle(self, *args, resume=None, **opts):
         added = 0
-        for kind, boards in BOARDS.items():
+        for kind, boards in [*BOARDS.items(), *ADJACENT_BOARDS.items()]:
             for slug, name in boards.items():
                 _, made = Source.objects.get_or_create(kind=kind, slug=slug, defaults={"name": name})
                 added += made
         self.stdout.write(f"Boards: {added} added, {Source.objects.exclude(kind='manual').count()} total.")
 
-        p = Profile.get()
+        owner = Person.objects.filter(is_owner=True).first() or Person.objects.create(name="Me", is_owner=True)
+        p = Profile.for_person(owner)
         for kind, slug in RETIRED_FEEDS:
             Source.objects.filter(kind=kind, slug=slug).delete()
         p.target_roles = [r for r in dict.fromkeys(p.target_roles + DEFAULT_ROLES) if r not in RETIRED_ROLES]

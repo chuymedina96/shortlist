@@ -154,15 +154,43 @@ Hard rules:
 - Address gaps since their last engineering job directly but briefly, using their own projects if the resume has them."""
 
 
-def build_kit(profile, job):
+def build_kit(profile, job, match=None):
     resp = client().messages.create(
         model=settings.KIT_MODEL,
         max_tokens=16000,
         system=_system(profile, KIT_ROLE),
         thinking={"type": "adaptive"},
         messages=[{"role": "user", "content": _posting(job, limit=20000) +
-                   (f"\n\nWHAT CLAUDE ALREADY NOTED ABOUT THIS JOB\nFit: {job.ai_summary}\nGaps: {'; '.join(job.ai_gaps)}"
-                    if job.ai_summary else "")}],
+                   (f"\n\nWHAT CLAUDE ALREADY NOTED ABOUT THIS JOB\nFit: {match.ai_summary}\nGaps: {'; '.join(match.ai_gaps)}"
+                    if match and match.ai_summary else "")}],
         output_config={"format": {"type": "json_schema", "schema": KIT_SCHEMA}},
+    )
+    return _json(resp)
+
+
+PROFILE_SCHEMA = _obj({
+    "headline": {"type": "string", "description": "Their current or most recent job title, as a short headline."},
+    "kind": {"type": "string", "enum": ["tech", "general"],
+             "description": "tech = software, IT, DevOps, data or cloud work; general = any other field."},
+    "target_roles": {**_STR_LIST, "description": "3-5 job titles to search for next: what they do now and natural next steps, "
+                                                  "as titles employers actually post. No levels above their experience."},
+    "suggested_roles": {**_STR_LIST, "description": "Up to 6 more related titles worth trying, including adjacent fields."},
+    "skills": {**_STR_LIST, "description": "Up to 25 concrete skills, tools, licenses and certifications shown on the resume."},
+    "years_experience": {"type": "integer", "description": "Years of paid work relevant to the target roles."},
+    "home_city": {"type": "string", "description": "City they live in, if the resume says; otherwise empty."},
+})
+
+PROFILE_ROLE = """You read one person's resume and set up their job search. Be practical: suggest job titles that
+real employers post and that this person could get hired for now, plus a few one step up. Only list skills the
+resume actually shows. Never invent experience."""
+
+
+def extract_profile(resume_text):
+    resp = client().messages.create(
+        model=settings.SCORING_MODEL,
+        max_tokens=2000,
+        system=PROFILE_ROLE,
+        messages=[{"role": "user", "content": f"RESUME:\n{resume_text[:20000]}"}],
+        output_config={"format": {"type": "json_schema", "schema": PROFILE_SCHEMA}},
     )
     return _json(resp)

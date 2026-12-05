@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
-import { Copy, Notes, RegionTag, Score, TierTag, TIERS, ago, pay } from "./ui";
+import { Copy, Notes, RegionTag, Score, TierTag, TIERS, ago, localDay, pay } from "./ui";
 
 const STATUSES = [
   ["new", "New"], ["saved", "Saved"], ["applied", "Applied"], ["interviewing", "Interviewing"],
@@ -70,6 +70,58 @@ function Kit({ kit }) {
         </section>
       )}
     </div>
+  );
+}
+
+// At-a-glance brief pulled from the posting: company, role, requirements, pay, schedule flags.
+const BRIEF_SECTIONS = [
+  ["about", "About the company"], ["role", "The role"], ["requirements", "What they want"],
+  ["nice", "Nice to have"], ["pay", "Pay details"], ["benefits", "Benefits"],
+];
+function Brief({ brief }) {
+  const [open, setOpen] = useState({ about: true, role: true, requirements: true });
+  return (
+    <section className="brief">
+      <header><h3>Job brief</h3></header>
+      <div className="brief-pay"><span className="dim small">PAY</span> {brief.pay_summary}</div>
+      {brief.flags?.length > 0 && (
+        <div className="brief-flags">
+          <h5>Schedule, location &amp; conditions</h5>
+          <ul>{brief.flags.map((f, i) => <li key={i}>{f}</li>)}</ul>
+        </div>
+      )}
+      {BRIEF_SECTIONS.filter(([k]) => brief[k]).map(([k, label]) => (
+        <div key={k} className="brief-sec">
+          <button className="link brief-toggle" onClick={() => setOpen({ ...open, [k]: !open[k] })}>
+            {open[k] ? "▾" : "▸"} {label}
+          </button>
+          {open[k] && <div className="brief-body">{brief[k]}</div>}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+// Interview prep notes: markdown-ish text, editable, saved on blur.
+function Prep({ job, onSave, busy }) {
+  const [text, setText] = useState(job.prep || "");
+  const [editing, setEditing] = useState(!job.prep);
+  useEffect(() => { setText(job.prep || ""); }, [job.prep]);
+  return (
+    <section className="prep">
+      <header>
+        <h3>Prep notes</h3>
+        <button className="btn-ghost btn-xs" onClick={() => setEditing(!editing)}>{editing ? "Done" : "Edit"}</button>
+        {busy && <span className="dim small">Saving…</span>}
+      </header>
+      {editing ? (
+        <textarea rows={14} value={text} onChange={(e) => setText(e.target.value)}
+          onBlur={() => text !== (job.prep || "") && onSave(text)}
+          placeholder="Salary research, your pitch, stories to tell, questions to ask…" />
+      ) : (
+        <div className="prep-body">{text}</div>
+      )}
+    </section>
   );
 }
 
@@ -145,7 +197,50 @@ export default function JobPanel({ id, aiEnabled, onClose, onChanged }) {
             {job.status === "applied" && job.follow_up_on && (
               <p className="note">Applied {ago(job.applied_at)}. Follow up on {new Date(job.follow_up_on + "T12:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })} if you haven't heard back.</p>
             )}
+            {["applied", "interviewing", "offer", "rejected"].includes(job.status) && (
+              <label className="applied-on">
+                <span>Applied on</span>
+                <input type="date" value={job.applied_at ? localDay(job.applied_at) : ""} max={localDay(new Date().toISOString())}
+                  disabled={!!busy} aria-label="Date you applied"
+                  onChange={(e) => e.target.value && run("applied_at", () => api.updateJob(id, { applied_at: `${e.target.value}T12:00:00` }))} />
+                <small className="dim">Counts toward that week on My applications.</small>
+              </label>
+            )}
             {err && <p className="error">{err}</p>}
+
+            {job.interview?.when && (
+              <section className="interview-card">
+                <header><h3>Interview</h3>{job.interview.stage && <span className="chip">{job.interview.stage}</span>}</header>
+                <p className="iv-when">{new Date(job.interview.when).toLocaleString(undefined, { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                  {job.interview.length && <span className="dim"> · {job.interview.length}</span>}</p>
+                {job.interview.with && <p>With <strong>{job.interview.with}</strong></p>}
+                {job.interview.link && <p><a href={job.interview.link} target="_blank" rel="noreferrer">Join video call ↗</a></p>}
+                {job.interview.notes && <p className="muted small">{job.interview.notes}</p>}
+              </section>
+            )}
+
+            {job.brief && Object.keys(job.brief).length > 0 && <Brief brief={job.brief} />}
+
+            {["applied", "interviewing", "offer"].includes(job.status) && (
+              <Prep job={job} onSave={(prep) => run("prep", () => api.updateJob(id, { prep }))} busy={busy === "prep"} />
+            )}
+
+            {job.materials && (
+              <section className="application">
+                <header><h3>Your application</h3></header>
+                <p className="muted small">
+                  {job.applied_at ? `Applied ${new Date(job.applied_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : "Applied"}
+                  {job.follow_up_on && ` · follow up ${new Date(job.follow_up_on + "T12:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}
+                  {` · folder ${job.materials.folder}`}
+                </p>
+                <div className="panel-actions">
+                  {job.materials.resume && <a className="btn-ghost" href={`/api/jobs/${id}/file/resume/`} target="_blank" rel="noreferrer">Résumé sent ↗</a>}
+                  {job.materials.cover_pdf && <a className="btn-ghost" href={`/api/jobs/${id}/file/cover/`} target="_blank" rel="noreferrer">Cover letter sent ↗</a>}
+                  {job.materials.cover_letter && <Copy text={job.materials.cover_letter} label="Copy cover letter" />}
+                </div>
+                {job.log_entry && <pre className="log-entry">{job.log_entry}</pre>}
+              </section>
+            )}
 
             <section className="why">
               <header><h3>Why it's ranked here</h3><TierTag tier={job.quick_tier} /></header>

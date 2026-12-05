@@ -4,3 +4,4 @@ django-cors-headers
 anthropic>=2.8
 python-dotenv
 requests
+pypdf>=5.4,<6

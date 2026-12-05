@@ -7,3 +7,13 @@ __pycache__/
 frontend/node_modules/
 frontend/dist/
 .DS_Store
+
+# Generated resumes and cover letters: personal
+applications/
+
+# Database backups and rendered videos
+*.sqlite3.bak*
+video/out/
+video/node_modules/
+video/public/audio/
+video/

@@ -2,8 +2,27 @@ from django.db import models
 from django.utils import timezone
 
 
+class Person(models.Model):
+    """Someone using Shortlist. Each person has their own profile, matches and applications;
+    the jobs themselves are shared, so the boards are only read once for everyone."""
+    name = models.CharField(max_length=60)
+    color = models.CharField(max_length=16, blank=True)
+    # The owner's tailored resumes live in ../applications; nobody else sees them.
+    is_owner = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-is_owner", "created_at"]
+
+    def __str__(self):
+        return self.name
+
+
 class Profile(models.Model):
-    """You. One row. Everything the scorer and the apply kit know about you."""
+    """One person's search: everything the scorer and the apply kit know about them."""
+    person = models.OneToOneField(Person, on_delete=models.CASCADE, null=True, related_name="profile")
+    # "tech": software/IT, uses the engineering-tuned matcher. "general": any other field.
+    kind = models.CharField(max_length=10, default="tech", choices=[("tech", "Tech"), ("general", "General")])
     name = models.CharField(max_length=120, blank=True)
     headline = models.CharField(max_length=200, blank=True)
     resume_text = models.TextField(blank=True)
@@ -27,8 +46,12 @@ class Profile(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     @classmethod
-    def get(cls):
-        return cls.objects.first() or cls.objects.create()
+    def for_person(cls, person):
+        return cls.objects.get_or_create(person=person, defaults={"name": person.name})[0]
+
+    @property
+    def ready(self):
+        return bool(self.target_roles and (self.resume_text.strip() or self.skills))
 
 
 class Source(models.Model):
@@ -53,10 +76,7 @@ class Source(models.Model):
 
 
 class Job(models.Model):
-    TIERS = [("safe", "Safe"), ("target", "Target"), ("reach", "Reach"), ("skip", "Skip")]
-    STATUSES = [("new", "New"), ("saved", "Saved"), ("applied", "Applied"), ("interviewing", "Interviewing"),
-                ("offer", "Offer"), ("rejected", "Rejected"), ("hidden", "Hidden")]
-
+    """One posting, shared by everyone. How it fits a given person lives in Match."""
     source = models.ForeignKey(Source, on_delete=models.CASCADE, related_name="jobs")
     external_id = models.CharField(max_length=200)
     company = models.CharField(max_length=160)
@@ -73,50 +93,12 @@ class Job(models.Model):
     last_seen_at = models.DateTimeField(default=timezone.now)
     is_open = models.BooleanField(default=True, help_text="False once it drops off the board.")
 
-    # Free keyword score: decides which jobs are even worth showing to Claude.
-    quick_score = models.PositiveSmallIntegerField(default=0)
-    quick_tier = models.CharField(max_length=10, choices=TIERS, blank=True)
-    years_required = models.PositiveSmallIntegerField(null=True, blank=True)
-    role_match = models.BooleanField(default=False, help_text="Title is one of your target role families.")
-    location_ok = models.BooleanField(default=False)
-    region = models.CharField(max_length=20, blank=True, db_index=True)
-    quick_notes = models.JSONField(default=list, blank=True)
-
-    # Claude's read. Empty until scored.
-    ai_score = models.PositiveSmallIntegerField(null=True, blank=True)
-    ai_tier = models.CharField(max_length=10, choices=TIERS, blank=True)
-    ai_summary = models.TextField(blank=True)
-    ai_reasons = models.JSONField(default=list, blank=True)
-    ai_gaps = models.JSONField(default=list, blank=True)
-    ai_red_flags = models.JSONField(default=list, blank=True)
-    ai_keywords = models.JSONField(default=list, blank=True)
-    ai_scored_at = models.DateTimeField(null=True, blank=True)
-
-    # Your pipeline.
-    status = models.CharField(max_length=20, choices=STATUSES, default="new")
-    applied_at = models.DateTimeField(null=True, blank=True)
-    follow_up_on = models.DateField(null=True, blank=True)
-    notes = models.TextField(blank=True)
-    kit = models.JSONField(default=dict, blank=True)
-    kit_made_at = models.DateTimeField(null=True, blank=True)
-    status_changed_at = models.DateTimeField(default=timezone.now)
-
     class Meta:
         unique_together = [("source", "external_id")]
-        indexes = [models.Index(fields=["is_open", "status"]), models.Index(fields=["ai_score"]),
-                   models.Index(fields=["quick_score"]),
-                   models.Index(fields=["status"])]
+        indexes = [models.Index(fields=["is_open"])]
 
     def __str__(self):
         return f"{self.title} @ {self.company}"
-
-    @property
-    def score(self):
-        return self.ai_score if self.ai_score is not None else self.quick_score
-
-    @property
-    def tier(self):
-        return self.ai_tier or self.quick_tier
 
 
 class RefreshRun(models.Model):
@@ -133,3 +115,64 @@ class RefreshRun(models.Model):
 
     class Meta:
         ordering = ["-started_at"]
+
+
+class Match(models.Model):
+    """How one job looks to one person: their score for it, and what they've done about it.
+    Only kept for jobs that fit their roles, or that they've saved, applied to or hidden."""
+    TIERS = [("safe", "Safe"), ("target", "Target"), ("reach", "Reach"), ("skip", "Skip")]
+    STATUSES = [("new", "New"), ("saved", "Saved"), ("applied", "Applied"), ("interviewing", "Interviewing"),
+                ("offer", "Offer"), ("rejected", "Rejected"), ("hidden", "Hidden")]
+
+    person = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="matches")
+    job = models.ForeignKey(Job, on_delete=models.CASCADE, related_name="matches")
+
+    # Free keyword score: decides which jobs are even worth showing to Claude.
+    quick_score = models.PositiveSmallIntegerField(default=0)
+    quick_tier = models.CharField(max_length=10, choices=TIERS, blank=True)
+    years_required = models.PositiveSmallIntegerField(null=True, blank=True)
+    role_match = models.BooleanField(default=False, help_text="Title is one of their target roles.")
+    location_ok = models.BooleanField(default=False)
+    region = models.CharField(max_length=20, blank=True)
+    # "tech": one of their main roles. "adjacent": a support/analyst/IT job their skills carry over to.
+    # "agency": hand-added recruiting agency entries, never re-scored.
+    track = models.CharField(max_length=10, blank=True)
+    quick_notes = models.JSONField(default=list, blank=True)
+
+    # Claude's read. Empty until scored.
+    ai_score = models.PositiveSmallIntegerField(null=True, blank=True)
+    ai_tier = models.CharField(max_length=10, choices=TIERS, blank=True)
+    ai_summary = models.TextField(blank=True)
+    ai_reasons = models.JSONField(default=list, blank=True)
+    ai_gaps = models.JSONField(default=list, blank=True)
+    ai_red_flags = models.JSONField(default=list, blank=True)
+    ai_keywords = models.JSONField(default=list, blank=True)
+    ai_scored_at = models.DateTimeField(null=True, blank=True)
+
+    # Their pipeline.
+    status = models.CharField(max_length=20, choices=STATUSES, default="new")
+    applied_at = models.DateTimeField(null=True, blank=True)
+    follow_up_on = models.DateField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+    kit = models.JSONField(default=dict, blank=True)
+    kit_made_at = models.DateTimeField(null=True, blank=True)
+    # Interview logistics ({when, link, with, stage, notes}) and free-form prep notes (markdown).
+    interview = models.JSONField(default=dict, blank=True)
+    prep = models.TextField(blank=True)
+    status_changed_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        unique_together = [("person", "job")]
+        indexes = [models.Index(fields=["person", "role_match", "location_ok"]),
+                   models.Index(fields=["person", "status"]), models.Index(fields=["person", "quick_score"])]
+
+    def __str__(self):
+        return f"{self.person}: {self.job}"
+
+    @property
+    def score(self):
+        return self.ai_score if self.ai_score is not None else self.quick_score
+
+    @property
+    def tier(self):
+        return self.ai_tier or self.quick_tier

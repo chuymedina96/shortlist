@@ -9,14 +9,14 @@ export const TIERS = {
 
 export const REGIONS = [
   ["", "Anywhere"],
-  ["home", "Chicago"],
+  ["home", "Chicago area"],
   ["city", "NY & LA"],
   ["remote-us", "Remote · US"],
   ["remote-world", "Remote · worldwide"],
   ["remote-latam", "Remote · Latin America"],
   ["remote-other", "Remote · other countries"],
 ];
-const REGION_SHORT = { home: "Home city", city: "Your cities", "remote-us": "Remote US", "remote-world": "Remote worldwide",
+const REGION_SHORT = { home: "Chicago area", city: "Your cities", "remote-us": "Remote US", "remote-world": "Remote worldwide",
   "remote-latam": "Remote LATAM", "remote-other": "Remote, other country" };
 
 export function TierTag({ tier }) {
@@ -84,6 +84,44 @@ export function Empty({ title, children }) {
     <div className="empty">
       <p className="empty-title">{title}</p>
       {children && <div className="empty-body">{children}</div>}
+    </div>
+  );
+}
+
+// YYYY-MM-DD for the day an ISO timestamp falls on in your own time zone.
+export function localDay(iso) {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+// Remembers a small per-browser preference (like whether the filter drawer is open). Never required to work.
+export function useRemembered(key, initial) {
+  const [v, setV] = useState(() => {
+    try { const s = localStorage.getItem(key); return s == null ? initial : JSON.parse(s); } catch { return initial; }
+  });
+  const set = (x) => { setV(x); try { localStorage.setItem(key, JSON.stringify(x)); } catch { /* private mode */ } };
+  return [v, set];
+}
+
+/** "Filters" toggle with a count of how many are on. The filters themselves live in a drawer below. */
+export function FilterButton({ open, onToggle, active }) {
+  return (
+    <button className={`btn-ghost filter-btn ${open ? "is-open" : ""}`} onClick={onToggle} aria-expanded={open}>
+      <span aria-hidden="true">☰</span> Filters{active > 0 && <span className="badge">{active}</span>}
+      <span className="caret" aria-hidden="true">{open ? "▴" : "▾"}</span>
+    </button>
+  );
+}
+
+/** The filters you have on, as small chips you can remove one at a time. */
+export function ActiveChips({ items, onClear }) {
+  if (!items.length) return null;
+  return (
+    <div className="active-chips">
+      {items.map(({ key, label, clear }) => (
+        <button key={key} className="achip" onClick={clear} aria-label={`Remove filter ${label}`}>{label}<span aria-hidden="true">✕</span></button>
+      ))}
+      {items.length > 1 && <button className="link small" onClick={onClear}>Clear all</button>}
     </div>
   );
 }

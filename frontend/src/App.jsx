@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api } from "./api";
+import { api, currentPerson, setCurrentPerson } from "./api";
+import { Avatar, Onboarding, PersonPicker, usePeople } from "./people";
 import JobPanel from "./JobPanel";
-import { Board, Pipeline, Today } from "./pages";
+import { Applications } from "./applications";
+import { Board, Today } from "./pages";
 import { Profile, Sources } from "./settings";
 import { ago } from "./ui";
 
@@ -20,6 +22,42 @@ function useHashTab() {
 }
 
 export default function App() {
+  const [people, reloadPeople] = usePeople();
+  const [me, setMe] = useState(currentPerson);
+  const [screen, setScreen] = useState("app"); // app | pick | onboard
+  const [setupFor, setSetupFor] = useState(null);
+  // One person set up and nobody picked yet: no need to ask who's looking. (Only when nobody's picked:
+  // someone just added isn't in the list until it reloads, and must not be swapped back to the owner.)
+  useEffect(() => {
+    if (me == null && people?.length === 1 && people[0].ready) { setCurrentPerson(people[0].id); setMe(people[0].id); }
+  }, [people, me]);
+
+  if (people === null) return <p className="muted pad">Loading…</p>;
+  const person = people.find((p) => p.id === me);
+  const choose = (id) => { setCurrentPerson(id); setMe(id); setScreen("app"); reloadPeople(); };
+  const startSetup = (p) => { setSetupFor(p || null); setScreen("onboard"); };
+
+  if (screen === "onboard" || people.length === 0 || (person && !person.ready && screen === "app")) {
+    return (
+      <div className="app"><main className="main">
+        <Onboarding person={setupFor || (person && !person.ready ? person : null)}
+          onCancel={() => { reloadPeople(); setScreen(people.length ? "pick" : "onboard"); }}
+          onDone={(id) => { location.hash = "board"; choose(id); }} />
+      </main></div>
+    );
+  }
+  if (!person || screen === "pick") {
+    return (
+      <div className="app"><main className="main">
+        <PersonPicker people={people} onPick={(id) => { const p = people.find((x) => x.id === id); p.ready ? choose(id) : (setCurrentPerson(id), setMe(id), startSetup(p)); }}
+          onAdd={() => startSetup(null)} />
+      </main></div>
+    );
+  }
+  return <Shortlist key={person.id} person={person} onSwitch={() => { reloadPeople(); setScreen("pick"); }} />;
+}
+
+function Shortlist({ person, onSwitch }) {
   const [tab, go] = useHashTab();
   const [stats, setStats] = useState(null);
   const [run, setRun] = useState(null);
@@ -79,6 +117,9 @@ export default function App() {
                 {stats.ai_enabled ? `Claude on · ${stats.ai_read} read` : "Claude off · add key"}
               </span>
             )}
+            <button className="person-pill" onClick={onSwitch} title="Switch person">
+              <Avatar person={person} size={26} /><span>{person.name}</span><span className="caret" aria-hidden="true">▾</span>
+            </button>
             <button className="btn" onClick={refresh} disabled={running}>
               {running ? `${STAGE[run.stage] || run.stage}…` : "Get new jobs"}
             </button>
@@ -101,7 +142,7 @@ export default function App() {
       <main className="main">
         {tab === "today" && <Today stats={stats} onOpen={setOpen} version={version} go={go} openBoard={(f) => { setPreset(f); go("board"); }} />}
         {tab === "board" && <Board stats={stats} onOpen={setOpen} version={version} preset={preset} />}
-        {tab === "pipeline" && <Pipeline onOpen={setOpen} version={version} />}
+        {tab === "pipeline" && <Applications onOpen={setOpen} version={version} />}
         {tab === "sources" && <Sources onChanged={bump} />}
         {tab === "profile" && <Profile onSaved={bump} />}
       </main>

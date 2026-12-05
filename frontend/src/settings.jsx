@@ -48,6 +48,12 @@ export function Profile({ onSaved }) {
       <div className="grid2">
         <label>Name<input value={p.name} onChange={(e) => set("name", e.target.value)} /></label>
         <label>Headline<input value={p.headline} onChange={(e) => set("headline", e.target.value)} /></label>
+        <label>Kind of work <small>tech uses tool-by-tool matching and adds support, analyst and IT roles</small>
+          <select value={p.kind} onChange={(e) => set("kind", e.target.value)}>
+            <option value="tech">Tech: software, IT, DevOps, data</option>
+            <option value="general">Any other field</option>
+          </select>
+        </label>
         <label>Target roles <small>one per line</small><textarea rows={8} value={roles} onChange={(e) => setRoles(e.target.value)} /></label>
         <label>Skills <small>comma separated; used for the keyword match</small><textarea rows={8} value={skills} onChange={(e) => setSkills(e.target.value)} /></label>
         <label>Years of experience<input type="number" min="0" max="40" value={p.years_experience} onChange={(e) => set("years_experience", e.target.value)} /></label>

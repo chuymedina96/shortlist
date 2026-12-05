@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
-import { Empty, Notes, REGIONS, RegionTag, Score, TierTag, TIERS, ago, pay } from "./ui";
+import { ActiveChips, Empty, FilterButton, Notes, REGIONS, RegionTag, Score, TierTag, TIERS, ago, pay, useRemembered } from "./ui";
 
 export function JobRow({ job, onOpen }) {
   return (
@@ -106,7 +106,10 @@ export function Today({ stats, onOpen, version, go, openBoard }) {
 }
 
 const SORTS = [["", "Best match first"], ["newest", "Newest first"], ["pay", "Highest pay first"]];
-const BLANK = { tier: "all", q: "", region: "", pay: "", fresh: "", sort: "" };
+const BLANK = { track: "tech", tier: "all", q: "", region: "", pay: "", fresh: "", sort: "" };
+const TRACKS = [["tech", "Tech roles"], ["adjacent", "Support, analyst & IT roles"]];
+const PAY = [["", "Any"], ["1", "Shows pay"], ["fits", "In my range"]];
+const FRESH = [["", "Any time"], ["3", "Last 3 days"], ["7", "Last week"], ["30", "Last month"]];
 
 export function Board({ stats, onOpen, version, preset }) {
   const [f, setF] = useState({ ...BLANK, ...preset });
@@ -118,7 +121,7 @@ export function Board({ stats, onOpen, version, preset }) {
 
   const load = useCallback(() => {
     const params = { tier: f.tier, page, sort: f.sort };
-    for (const key of ["q", "region", "pay", "fresh"]) if (f[key]) params[key] = f[key];
+    for (const key of ["track", "q", "region", "pay", "fresh"]) if (f[key]) params[key] = f[key];
     api.jobs(params).then(setData).catch(() => setData({ total: 0, results: [] }));
   }, [f, page]);
 
@@ -130,52 +133,72 @@ export function Board({ stats, onOpen, version, preset }) {
     const n = stats?.regions || {};
     return r ? n[r] : Object.values(n).reduce((a, b) => a + b, 0);
   };
-  const changed = JSON.stringify({ ...f, q: "" }) !== JSON.stringify({ ...BLANK }) || q;
+  const [drawer, setDrawer] = useRemembered("shortlist.board.drawer", false);
+  const name = (list, v) => (list.find(([k]) => k === v) || [, v])[1];
+  const active = [
+    f.tier !== "all" && { key: "tier", label: TIERS[f.tier]?.label, clear: () => set("tier", "all") },
+    f.region && { key: "region", label: name(REGIONS, f.region), clear: () => set("region", "") },
+    f.pay && { key: "pay", label: name(PAY, f.pay), clear: () => set("pay", "") },
+    f.fresh && { key: "fresh", label: `Posted: ${name(FRESH, f.fresh).toLowerCase()}`, clear: () => set("fresh", "") },
+  ].filter(Boolean);
 
   return (
     <div className="board">
-      <div className="filters">
-        <div className="filter-row">
-          <span className="filter-label">How hard</span>
-          <div className="seg" role="tablist">
-            {["all", "safe", "target", "reach"].map((t) => (
-              <button key={t} role="tab" aria-selected={f.tier === t} className={f.tier === t ? `on on-${t}` : ""} onClick={() => set("tier", t)}>
-                {t === "all" ? "All" : TIERS[t].label}
-                {stats && t !== "all" && <span className="count">{stats.tiers[t].toLocaleString()}</span>}
-              </button>
-            ))}
-          </div>
+      {stats?.kind !== "general" && <div className="toolbar">
+        <div className="seg" role="tablist" aria-label="Track">
+          {TRACKS.map(([t, label]) => (
+            <button key={t} role="tab" aria-selected={f.track === t} className={f.track === t ? "on" : ""} onClick={() => set("track", t)}>
+              {label}
+              {stats?.tracks && <span className="count">{(stats.tracks[t] || 0).toLocaleString()}</span>}
+            </button>
+          ))}
         </div>
-        <div className="filter-row">
-          <span className="filter-label">Where</span>
-          <div className="chips">
-            {REGIONS.map(([r, label]) => (
-              <button key={r} className={`fchip ${f.region === r ? "on" : ""}`} onClick={() => set("region", r)}>
-                {label}{stats?.regions && <span className="count">{(regionCount(r) || 0).toLocaleString()}</span>}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="filter-row">
-          <span className="filter-label">Pay</span>
-          <div className="chips">
-            {[["", "Any"], ["1", "Shows pay"], ["fits", `In my range`]].map(([v, label]) => (
-              <button key={v} className={`fchip ${f.pay === v ? "on" : ""}`} onClick={() => set("pay", v)}>{label}</button>
-            ))}
-          </div>
-          <span className="filter-label">Posted</span>
-          <select value={f.fresh} onChange={(e) => set("fresh", e.target.value)} aria-label="Posted within">
-            <option value="">Any time</option><option value="3">Last 3 days</option><option value="7">Last week</option><option value="30">Last month</option>
-          </select>
-          <select value={f.sort} onChange={(e) => set("sort", e.target.value)} aria-label="Sort">
-            {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-        </div>
-        <div className="filter-row">
-          <input className="search" placeholder="Search a title, company or tool (e.g. Terraform)" value={q} onChange={(e) => setQ(e.target.value)} />
-          {changed && <button className="link" onClick={() => { setF(BLANK); setQ(""); setPage(1); }}>Clear filters</button>}
-        </div>
+      </div>}
+      <div className="toolbar">
+        <input className="search" placeholder="Search a title, company or tool (e.g. Terraform)" value={q} onChange={(e) => setQ(e.target.value)} />
+        <FilterButton open={drawer} onToggle={() => setDrawer(!drawer)} active={active.length} />
+        <select value={f.sort} onChange={(e) => set("sort", e.target.value)} aria-label="Sort">
+          {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
       </div>
+      {drawer && (
+        <div className="drawer">
+          <div className="field" role="group" aria-label="How hard"><span>How hard</span>
+            <div className="chips">
+              {["all", "safe", "target", "reach"].map((t) => (
+                <button key={t} className={`fchip ${f.tier === t ? "on" : ""}`} onClick={() => set("tier", t)}>
+                  {t === "all" ? "All" : TIERS[t].label}
+                  {stats && t !== "all" && <span className="count">{stats.tiers[t].toLocaleString()}</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="field" role="group" aria-label="Where"><span>Where</span>
+            <div className="chips">
+              {REGIONS.map(([r, label]) => (
+                <button key={r} className={`fchip ${f.region === r ? "on" : ""}`} onClick={() => set("region", r)}>
+                  {label}{stats?.regions && <span className="count">{(regionCount(r) || 0).toLocaleString()}</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="drawer-grid">
+            <div className="field" role="group" aria-label="Pay"><span>Pay</span>
+              <div className="chips">
+                {PAY.map(([v, label]) => (
+                  <button key={v} className={`fchip ${f.pay === v ? "on" : ""}`} onClick={() => set("pay", v)}>{label}</button>
+                ))}
+              </div>
+            </div>
+            <label className="field"><span>Posted</span>
+              <select value={f.fresh} onChange={(e) => set("fresh", e.target.value)}>
+                {FRESH.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+            </label>
+          </div>
+        </div>
+      )}
+      <ActiveChips items={active} onClear={() => { setF((x) => ({ ...BLANK, track: x.track, sort: x.sort })); setQ(""); setPage(1); }} />
       {f.tier !== "all" && <p className="tier-hint"><TierTag tier={f.tier} /> {TIERS[f.tier].hint}</p>}
       {!data ? <p className="muted">Loading…</p> : data.results.length === 0 ? (
         <Empty title="No jobs match these filters">Try another filter, or press Get new jobs.</Empty>
@@ -198,16 +221,19 @@ export function Board({ stats, onOpen, version, preset }) {
 
 const COLUMNS = [["saved", "Saved"], ["applied", "Applied"], ["interviewing", "Interviewing"], ["offer", "Offer"], ["rejected", "Rejected"]];
 
-export function Pipeline({ onOpen, version }) {
-  const [data, setData] = useState(null);
-  useEffect(() => { api.pipeline().then(setData); }, [version]);
+// With `only`, shows just those applications (already filtered by period) and leaves out Saved, which was never sent.
+export function Pipeline({ onOpen, version, only }) {
+  const [fetched, setData] = useState(null);
+  useEffect(() => { if (!only) api.pipeline().then(setData); }, [version, only]);
+  const data = only ? Object.fromEntries(COLUMNS.map(([k]) => [k, only.filter((j) => j.status === k)])) : fetched;
+  const columns = only ? COLUMNS.filter(([k]) => k !== "saved") : COLUMNS;
   if (!data) return <p className="muted">Loading…</p>;
   const today = new Date().toISOString().slice(0, 10);
-  const total = COLUMNS.reduce((n, [k]) => n + data[k].length, 0);
+  const total = columns.reduce((n, [k]) => n + data[k].length, 0);
   if (!total) return <Empty title="Nothing tracked yet">Save a job or mark one as applied and it shows up here.</Empty>;
   return (
-    <div className="pipeline">
-      {COLUMNS.map(([k, label]) => (
+    <div className={`pipeline cols-${columns.length}`}>
+      {columns.map(([k, label]) => (
         <section key={k} className={`col col-${k}`}>
           <h3>{label} <span className="count">{data[k].length}</span></h3>
           {data[k].map((j) => (
